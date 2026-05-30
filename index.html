@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>2D Physics Lab</title>
+<style>
+body { margin:0; overflow:hidden; background:#111; }
+canvas { display:block; }
+#ui{
+  position:fixed;
+  top:10px;
+  left:10px;
+  color:white;
+  font-family:Segoe UI Black;
+}
+button{
+  margin:5px;
+}
+</style>
+</head>
+<body>
+
+<div id="ui">
+🧪 2D PHYSICS LAB<br>
+
+<button onclick="mode='box'">Box</button>
+<button onclick="mode='circle'">Circle</button>
+<button onclick="mode='ball'">Ball</button>
+<button onclick="clearWorld()">Clear All</button>
+<button onclick="mode='drag'">Drag</button>
+
+<button onclick="mode='triangle'">Triangle</button>
+<button onclick="mode='pentagon'">Pentagon</button>
+<button onclick="mode='hexagon'">Hexagon</button>
+
+<br><br>
+
+<button onclick="mode='erase'">Erase</button>
+<button onclick="mode='boom'">Explosion</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/matter-js@0.19.0/build/matter.min.js"></script>
+<script>
+const Engine = Matter.Engine,
+      Render = Matter.Render,
+      World = Matter.World,
+      Bodies = Matter.Bodies,
+      Mouse = Matter.Mouse,
+      MouseConstraint = Matter.MouseConstraint;
+
+const engine = Engine.create();
+const world = engine.world;
+let selected = null;
+// Renderer
+const render = Render.create({
+    element: document.body,
+    engine: engine,
+    options:{
+        width: window.innerWidth,
+        height: window.innerHeight,
+        wireframes:false,
+        background:'#111'
+    }
+});
+
+Render.run(render);
+const Runner = Matter.Runner;
+const runner = Runner.create();
+Runner.run(runner, engine);
+
+// Ground
+const ground = Bodies.rectangle(
+    window.innerWidth/2,
+    window.innerHeight,
+    window.innerWidth,
+    50,
+    {isStatic:true}
+);
+
+World.add(world, ground);
+
+// Walls
+const leftWall = Bodies.rectangle(0, window.innerHeight/2, 50, window.innerHeight, {isStatic:true});
+const rightWall = Bodies.rectangle(window.innerWidth, window.innerHeight/2, 50, window.innerHeight, {isStatic:true});
+World.add(world, [leftWall,rightWall]);
+
+// Mouse control
+const mouse = Mouse.create(render.canvas);
+const mouseConstraint = MouseConstraint.create(engine,{
+    mouse:mouse,
+    constraint:{
+        stiffness:0.2,
+        render:{visible:false}
+    }
+});
+
+World.add(world, mouseConstraint);
+
+// Spawn mode
+let mode = "box";
+function createPolygon(x,y,sides){
+    const angleStep = (Math.PI*2)/sides;
+    let verts = [];
+
+    for(let i=0;i<sides;i++){
+        verts.push({
+            x: Math.cos(i*angleStep)*25,
+            y: Math.sin(i*angleStep)*25
+        });
+    }
+
+    return Bodies.fromVertices(x,y,[verts],{},true);
+}
+function clearWorld(){
+    const bodies = Matter.Composite.allBodies(world);
+
+    for(let b of bodies){
+        if(!b.isStatic){
+            World.remove(world,b);
+        }
+    }
+}
+
+// Click to spawn
+
+render.canvas.addEventListener("mousedown",(e)=>{
+    const x = e.clientX;
+    const y = e.clientY;
+if(mode==="drag"){
+    const bodies = Matter.Composite.allBodies(engine.world);
+
+    for(let b of bodies){
+        const dx = b.position.x - x;
+        const dy = b.position.y - y;
+
+        if(Math.sqrt(dx*dx + dy*dy) < 40){
+            selected = b;
+            break;
+        }
+    }
+    return;
+}
+    let body;
+
+    if(mode==="box"){
+        body = Bodies.rectangle(x,y,50,50);
+    }
+
+    else if(mode==="circle"){
+        body = Bodies.circle(x,y,20);
+    }
+
+    else if(mode==="ball"){
+        body = Bodies.circle(x,y,30);
+    }
+
+    else if(mode==="triangle"){
+        body = createPolygon(x,y,3);
+    }
+
+    else if(mode==="pentagon"){
+        body = createPolygon(x,y,5);
+    }
+
+    else if(mode==="hexagon"){
+        body = createPolygon(x,y,6);
+    }
+else if(mode==="boom"){
+    for(let i=0;i<10;i++){
+        let b = Bodies.circle(
+            x + (Math.random()*40-20),
+            y + (Math.random()*40-20),
+            10
+        );
+
+        World.add(world,b);
+    }
+    return;
+}
+
+else if(mode==="erase"){
+    const bodies = Matter.Composite.allBodies(engine.world);
+
+    for(let b of bodies){
+        const dx = b.position.x - x;
+        const dy = b.position.y - y;
+
+        if(Math.sqrt(dx*dx + dy*dy) < 40){
+            World.remove(world,b);
+        }
+    }
+    return;
+}
+
+    if(body){
+        World.add(world, body);
+    }
+});
+render.canvas.addEventListener("mousemove",(e)=>{
+    if(mode !== "drag" || !selected) return;
+
+    Matter.Body.setPosition(selected,{
+        x:e.clientX,
+        y:e.clientY
+    });
+});
+
+render.canvas.addEventListener("mouseup",()=>{
+    selected = null;
+});
+// Floor update on resize
+window.addEventListener("resize",()=>{
+    location.reload();
+});
+</script>
+
+</body>
+</html>
